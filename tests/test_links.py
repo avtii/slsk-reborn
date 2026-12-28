@@ -293,3 +293,45 @@ async def test_failed_link_and_stop(cfg):
         await pilot.press("enter")
         await pilot.pause(0.2)
         assert box.value and not app.query(ResultsView)
+
+
+async def test_brackets_in_titles_are_text_not_markup(cfg):
+    app = SlskApp(cfg, demo=True)
+    async with app.run_test(size=(160, 45)) as pilot:
+        await _wait(pilot, lambda: app.engine.connected)
+
+        async def read(url, say):
+            return Mix(url, "[/x] [LIVE]", "description", [Found("Burial", "Archangel [/x] [VIP Mix]")])
+        app.links.read = read
+        view = await _open(app, pilot, "https://youtu.be/x")
+        tabs = app.query_one("#search-tabs")
+        assert tabs.get_tab(view.parent.id).label.plain == "♪ [/x] [LIVE] (1)"
+        await pilot.press("d")
+        await _wait(pilot, lambda: app.query(TracklistView))
+        cell = app.query_one(TracklistView).query_one("DataTable").get_row_at(0)[1]
+        assert cell.plain == "Burial - Archangel [VIP Mix]"
+
+
+async def test_long_lists_wait_for_the_search_limit(cfg, monkeypatch):
+    import slsk_reborn.panes.tracklist as tl
+    monkeypatch.setattr(tl, "SEARCH_WAIT", 0.5)
+    monkeypatch.setattr(tl, "PACE", tl.Pace(limit=2, window=60))
+    app = SlskApp(cfg, demo=True)
+    async with app.run_test(size=(160, 45)) as pilot:
+        await _wait(pilot, lambda: app.engine.connected)
+        sent = []
+        search = app.engine.search
+
+        async def counted(q):
+            sent.append(q)
+            return await search(q)
+        app.engine.search = counted
+        app.query_one("SearchPane").open_tracklist([tl.Track(i, "Nobody", f"Song {i}") for i in range(1, 6)], True, "x")
+        await _wait(pilot, lambda: app.query(TracklistView))
+        view = app.query_one(TracklistView)
+        await _wait(pilot, lambda: any(r.note == "limit" for r in view.rows))
+        await pilot.pause(1.0)
+        assert len(sent) == 2
+        view.action_stop()                                      # stops the waiting rows too
+        await pilot.pause(0.3)
+        assert all(r.state in ("skipped", "not found") for r in view.rows) and len(sent) == 2

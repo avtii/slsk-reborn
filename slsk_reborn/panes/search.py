@@ -13,6 +13,7 @@ from rich.text import Text
 from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding
+from textual.content import Content
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, Checkbox, DataTable, Input, Static, TabbedContent, TabPane
 
@@ -641,10 +642,11 @@ class SearchPane(Vertical):
         view.query_one(DataTable).focus()
 
     @staticmethod
-    def _label(q: str, n: int, running: bool = True) -> str:
+    def _label(q: str, n: int, running: bool = True) -> Content:
         q = q if len(q) <= 18 else q[:17] + "…"
         mark = "" if running else "■ "
-        return f"{mark}{q} ({n:,})" if n else f"{mark}{q}"
+        # Content, not str: "[...]" in a title is text, not markup
+        return Content(f"{mark}{q} ({n:,})" if n else f"{mark}{q}")
 
     def refresh_tab_label(self, view: ResultsView) -> None:
         pane = view.parent

@@ -16,7 +16,6 @@ from . import __version__
 from .config import Config
 from .engine import Bus, Engine, FileEntry, SlskEngine, Xfer
 from .fallback import alt_query, good_enough, pick_alternative
-from .mixlink import LinkReader
 from .panes import BrowsePane, ChatPane, SearchPane, SharesPane, TransfersPane
 from .player import Player, album_queue
 from .playerbar import PlayerBar
@@ -113,10 +112,10 @@ class SlskApp(App):
         super().__init__()
         self.cfg = cfg
         self.demo = demo
+        self.links = self._make_links()
         self.tracklist_path = tracklist  # --tracklist FILE: opened once logged in
         self.bus = Bus()
         self.engine: Engine = self._make_engine()
-        self.links = self._make_links()
         self.player = Player()
         self._alt_running: set[tuple] = set()
         self.player.set_volume(cfg.volume)
@@ -131,6 +130,7 @@ class SlskApp(App):
         if self.demo:
             from .demo import DemoLinks
             return DemoLinks()
+        from .mixlink import LinkReader
         return LinkReader(self.cfg.data_dir)
 
     def compose(self) -> ComposeResult:

@@ -171,7 +171,7 @@ Everything lives in `~/.slsk-reborn/` (set `SLSK_REBORN_HOME` to move it):
 
 Downloads go to `~/Music/slsk-reborn` by default. You can change this in the Shares tab.
 
-**Port:** the default listening port is `61000` (plus `61001` for obfuscated connections). Change it in the Shares tab or for a single run with `--port N` / `-p N`. Forward it on your router, or enable UPnP, so that other peers can connect to you. If they can't, some uploads and downloads will fail to start.
+**Port:** the default listening port is `61000` (plus `61001` for obfuscated connections). Change it in the Shares tab or for a single run with `--port N` / `-p N`. Forward it on your router, or enable UPnP, so that other peers can connect to you. If they can't, some uploads and downloads will fail to start. If the port can't be opened (Windows sometimes reserves it), the app uses another one for that run, usually `2234`, and tells you which. Forward that one instead if it keeps happening.
 
 ## Development
 

@@ -230,7 +230,8 @@ async def test_welcome_and_download_notices(cfg):
         app.bell = lambda: rings.append(1)
         await app.engine.download("flac_monk", r"Music\A\01 - x.flac", 1000)
         await _wait(pilot, lambda: rings, timeout=30)
-        assert any("All downloads finished" in (n.title or "") for n in app._notifications)
+        # the toast is posted right after the bell and shows once the app handles it
+        await _wait(pilot, lambda: any("All downloads finished" in (n.title or "") for n in app._notifications))
 
 
 def _wavs(folder, n=3, seconds=30):

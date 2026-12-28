@@ -31,6 +31,13 @@ async def main():
         await pilot.pause(0.5)
         app.save_screenshot("search.svg", str(OUT))
 
+        app.query_one("SearchPane").open_link("https://soundcloud.com/demo/midnight-radio-042")
+        await pilot.pause(3)
+        app.save_screenshot("link.svg", str(OUT))
+        app.query_one("SearchPane").action_close_current()
+        await pilot.pause(0.5)
+        view.query_one("DataTable").focus()
+
         await pilot.press("f")
         await pilot.press("down", "down", "down", "down", "down", "down", "down", "down", "d")
         await pilot.press("down", "down", "d", "down", "d")

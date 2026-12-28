@@ -17,6 +17,7 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, Checkbox, DataTable, Input, Static, TabbedContent, TabPane
 
 from ..engine import Hit
+from ..mixlink import as_link, other_url
 from ..util import (LOSSLESS, basename, dirname, human_duration, human_size, human_speed, quality_text,
                     short_dir, split_path, user_color)
 
@@ -485,7 +486,7 @@ class SearchPane(Vertical):
     def compose(self) -> ComposeResult:
         with Horizontal(id="search-bar"):
             yield Static("⌕", id="search-icon")
-            yield Input(placeholder="search the soulseek network…  (artist, album, track)", id="search-input")
+            yield Input(placeholder="search the soulseek network…  or paste a YouTube / SoundCloud link", id="search-input")
             yield Button("Search", variant="primary", id="search-go")
             yield Button("♫ Tracklist", id="search-tracklist")
         yield Static(id="search-empty")
@@ -496,14 +497,16 @@ class SearchPane(Vertical):
         self.wish_views: dict[str, ResultsView] = {}
         self._wish_pending: dict[str, list[Hit]] = {}
         self._wish_noted: dict[str, float] = {}
-        self.lists: set = set()  # tracklist imports
+        self.lists: set = set()  # tracklist imports and opened links
         self.restored: set = set()  # tabs reopened from the last session
         self.app.bus.on("search.hits", self._on_hits)
         self.app.bus.on("wishlist.hits", self._on_wishlist)
         self.query_one("#search-empty", Static).update(Text.from_markup(
             "\n\n[b #ff2bd6]Type something above and hit Enter.[/]\n\n"
             "[dim]Results stream in live from peers. Each search opens its own tab.\n"
-            "Green dot = free upload slot (starts right away). Glowing badge = lossless.[/]",
+            "Green dot = free upload slot (starts right away). Glowing badge = lossless.\n\n"
+            "Paste a YouTube, SoundCloud or Mixcloud link (mix, playlist or song)\n"
+            "to see its tracks and find them on Soulseek.[/]",
             justify="center"))
         self.query_one("#search-tabs").display = False
         self.restore_session()
@@ -568,6 +571,13 @@ class SearchPane(Vertical):
         q = inp.value.strip()
         if len(q) < 2:
             return
+        if (url := as_link(q)):
+            inp.value = ""
+            self.open_link(url)
+            return
+        if other_url(q):
+            self.notify("Only YouTube, SoundCloud and Mixcloud links can be opened.", severity="warning")
+            return
         inp.value = ""
         self.new_search(q)
 
@@ -589,6 +599,25 @@ class SearchPane(Vertical):
         self.query_one("#search-empty").display = False
         tabs.active = pane_id
         self.lists.add(view)
+        view.query_one(DataTable).focus()
+
+    @work
+    async def open_link(self, url: str) -> None:
+        """A ♪ tab with the tracks of a mix, playlist or song."""
+        from .mix import MixView
+        tabs = self.query_one(TabbedContent)
+        for v in self.lists:
+            if isinstance(v, MixView) and v.url == url:  # already open: go there
+                tabs.active = v.parent.id
+                v.query_one(DataTable).focus()
+                return
+        pane_id = f"sr{next(_ids)}"
+        view = MixView(url)
+        self.lists.add(view)
+        await tabs.add_pane(TabPane(self._label(view.label, 0), view, id=pane_id))
+        tabs.display = True
+        self.query_one("#search-empty").display = False
+        tabs.active = pane_id
         view.query_one(DataTable).focus()
 
     @work

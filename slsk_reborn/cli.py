@@ -122,7 +122,9 @@ def self_test(cfg: Config) -> int:
     from .panes.search import ResultsView
 
     for mod in ("aioslsk.client", "aioslsk.events", "aioslsk.naming", "aioslsk.shares.cache",
-                "aioslsk.transfer.cache", "aioslsk.transfer.model", "aioslsk.commands", "aioslsk.protocol.primitives"):
+                "aioslsk.transfer.cache", "aioslsk.transfer.model", "aioslsk.commands", "aioslsk.protocol.primitives",
+                "yt_dlp.extractor.extractors", "yt_dlp_ejs", "slsk_reborn.mixgrab.lookup",
+                "slsk_reborn.mixgrab.identify"):
         importlib.import_module(mod)
     SlskEngine(cfg, Bus())._settings()
     _player_self_test()

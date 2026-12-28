@@ -118,12 +118,18 @@ Button {
     height: 1fr;
 }
 
-ResultsView, TracklistView {
+ResultsView, TracklistView, MixView {
     height: 1fr;
 }
 
 #tl-summary {
     height: 2;
+    background: $panel;
+    padding: 0 1;
+}
+
+.mix-summary {
+    height: 3;
     background: $panel;
     padding: 0 1;
 }

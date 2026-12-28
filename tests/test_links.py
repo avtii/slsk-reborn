@@ -223,9 +223,8 @@ async def _open(app, pilot, url) -> MixView:
     return view
 
 
-async def test_mix_tab_identifies_searches_and_downloads(cfg, monkeypatch):
-    import slsk_reborn.panes.tracklist as tl
-    monkeypatch.setattr(tl, "SEARCH_WAIT", 1.0)
+async def test_mix_tab_identifies_searches_and_downloads(cfg):
+    # SEARCH_WAIT stays as it is: the demo peers take up to 6 s to answer one search
     app = SlskApp(cfg, demo=True)
     async with app.run_test(size=(160, 45)) as pilot:
         view = await _open(app, pilot, "https://soundcloud.com/demo/mix")

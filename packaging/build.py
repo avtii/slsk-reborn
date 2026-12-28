@@ -24,6 +24,13 @@ cmd = [
     "--collect-all", "aioslsk",
     "--collect-all", "miniaudio",    # built-in player
     "--hidden-import", "_cffi_backend",  # miniaudio imports cffi's C module, which PyInstaller misses
+    # reading links: yt-dlp finds its extractors and the YouTube solver scripts at run time
+    "--collect-all", "yt_dlp",
+    "--collect-all", "yt_dlp_ejs",
+    "--collect-all", "certifi",
+    "--collect-all", "shazamio",
+    "--collect-all", "shazamio_core",
+    "--collect-submodules", "slsk_reborn",  # link reading is imported on first use
     str(ROOT / "packaging" / "entry.py"),
 ]
 print(" ".join(cmd))

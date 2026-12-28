@@ -5,7 +5,8 @@ description = "A modern, good-looking terminal Soulseek client: search, download
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["aioslsk>=1.7", "textual>=1.0", "miniaudio>=1.59"]
+dependencies = ["aioslsk>=1.7", "textual>=1.0", "miniaudio>=1.59",
+                "yt-dlp[default]>=2026.1", "shazamio>=0.8"]
 keywords = ["soulseek", "p2p", "tui", "textual", "music"]
 classifiers = [
     "Environment :: Console",
@@ -25,7 +26,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["slsk_reborn", "slsk_reborn.panes"]
+packages = ["slsk_reborn", "slsk_reborn.mixgrab", "slsk_reborn.panes"]
 
 [tool.setuptools.package-data]
 slsk_reborn = ["*.tcss"]

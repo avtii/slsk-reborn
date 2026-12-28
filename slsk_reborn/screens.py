@@ -367,6 +367,12 @@ HELP = """\
   [b]w[/]            add this search to the wishlist (re-run every few minutes, results in a ★ tab)
   Filter box: words to include, [b]-word[/] to exclude, [b]flac[/] / [b]mp3[/] / [b]>256[/] for quality.
 
+[b $primary]YouTube / SoundCloud / Mixcloud links[/]
+  Paste a mix, playlist or song into the search box: a ♪ tab lists its tracks. Mixes without a
+  tracklist are identified from the audio (needs ffmpeg; YouTube also needs Deno or Node.js).
+  [b]enter[/] search a track (or open a mix in a playlist)   [b]d[/] find & download the ticked tracks
+  [b]space[/] tick   [b]a[/] tick all/none   [b]i[/] identify from the audio   [b]x[/] stop   [b]r[/] read again
+
 [b $primary]Player[/]  (MP3, FLAC, WAV, OGG built in; other formats via mpv or ffplay if installed)
   [b]enter[/] on a finished download plays it, the rest of its folder follows
   [b]space[/] play/pause   [b]← →[/] or [b][ ][/] seek ∓10s ([b]shift+← →[/] ∓1 min)   [b]- +[/] volume

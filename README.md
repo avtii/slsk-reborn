@@ -9,6 +9,7 @@ A Soulseek client for the terminal, built on [Textual](https://textual.textualiz
 - **Search**: each search gets its own tab and results stream in live. Results show a quality badge (green FLAC, bitrate for lossy files), the peer's speed and whether they have a free slot. You can filter as you type (`flac`, `>256`, `-live`) and sort by quality, speed, size or user. One key downloads a file, another downloads the whole album folder. Stop a search with `x` or the Stop button; each search also stops itself at 10,000 files. Open search tabs come back with their results when you start the app again; `r` runs one again for fresh results.
 - **Album view**: `a` groups results into one row per folder, with track count, size, format and a completeness mark (`✔` when the track numbers run 1..n without gaps, `9/12` when some are missing). Enter downloads the album.
 - **Tracklists**: paste a list of `Artist - Title` lines (numbers and timestamps are fine) with `ctrl+o` or the **♫ Tracklist** button. Each track is searched, the best copy is picked (right artist and title, no unasked-for remix, best quality, free slot) and queued, and the ♫ tab follows every download. It reads the `tracklist.txt` that [mixgrab](https://github.com/avtii/mixgrab) writes for a YouTube mix: `slsk-reborn --tracklist tracklist.txt`.
+- **YouTube, SoundCloud and Mixcloud links**: paste a mix, playlist or song into the search box and a ♪ tab lists its tracks, using [mixgrab](https://github.com/avtii/mixgrab)'s detection: chapters, description, comments, then MixesDB and MusicBrainz. If there's still no tracklist, or it has gaps, the songs are identified from the audio with Shazam. `enter` searches one track; `d` finds and downloads all the ticked ones. See [Links](#links) for what it needs.
 - **Transfers**: downloads and uploads update live with progress bars, speed, ETA and queue place. Keys pause, resume or retry, abort, remove, clear finished transfers and open the folder. Downloads keep the album folder structure. A notification (and terminal bell) says when downloads finish.
 - **Another source**: when a download fails, the same file is looked up at other users (same size, or the same name and nearly the same size) and the best one is queued instead. This happens once by itself; `n` does it by hand, for example when a download is stuck far back in a queue.
 - **Player**: enter on a finished download plays it, and the rest of its folder follows. MP3, FLAC, WAV and OGG play built in; other formats play through mpv or ffplay if one is installed. `space` pauses, `←` `→` (or `[` `]`) seek 10 seconds, `shift+←` `shift+→` a minute, `-` `+` change the volume, `<` `>` skip. The arrows seek only while something is playing, and not in a text box or on a tab row, where they move the cursor or switch tabs as usual.
@@ -155,10 +156,31 @@ On the first start a login box opens. A Soulseek account is created automaticall
 | | `p` `r` `x` `del` | pause, resume/retry, abort, remove |
 | | `n` | get the same file from another user |
 | | `c` / `o` | clear finished / open folder |
+| ♪ link | `enter` | search this track, or open a mix that is in a playlist |
+| | `d` | find and download the ticked tracks |
+| | `space` / `a` | tick a track / all or none |
+| | `i` / `x` / `r` | identify from the audio / stop / read the link again |
 | ♫ tracklist | `enter` / `r` / `x` | search a track yourself / retry it / stop the rest |
 | browse | `d` on a folder | download it and its subfolders |
 
 The filter box above the results takes words to include, `-word` to exclude, `flac`/`mp3`/`lossless` for format, and `>256` for a minimum bitrate.
+
+## Links
+
+![a mix with its tracks](docs/link.svg)
+
+Reading a link's tracklist needs nothing extra. Identifying songs from the audio needs **ffmpeg**, and for YouTube also **Deno** or Node.js:
+
+| System | Install |
+|---|---|
+| Windows | `winget install Gyan.FFmpeg DenoLand.Deno` |
+| macOS | `brew install ffmpeg deno` |
+| Linux | `ffmpeg` from your package manager, and [Deno](https://deno.com) |
+
+- It downloads a small copy of the mix audio (about 45 MB for 2 hours), sends short fingerprints of it to Shazam, and deletes the audio afterwards. A two-hour mix takes several minutes; songs appear as they are recognised, and `x` stops it.
+- A song heard only once is shown dimmed and not ticked, because it may be wrong. So is an "ID" (a track the tracklist doesn't name).
+- If YouTube asks you to sign in, export your YouTube cookies as `youtube-cookies.txt` into `~/.slsk-reborn/`. If you use mixgrab, the cookies and the ACRCloud/AudD keys in `~/.mixgrab/` are used too.
+- YouTube changes often. If links stop working, update yt-dlp (`pipx runpip slsk-reborn install -U yt-dlp`) or get a newer executable.
 
 ## Files
 
@@ -167,6 +189,7 @@ Everything lives in `~/.slsk-reborn/` (set `SLSK_REBORN_HOME` to move it):
 - `config.toml`: account, folders, limits, theme, rooms, wishlist, friends and blocked users. On macOS and Linux it is created readable only by you, because it holds your password.
 - `shares/` and `transfers/`: caches, so the shares index and the transfer queue survive restarts.
 - `searches.json`: the search tabs that were open when you quit (up to 20 tabs, 3,000 files each), reopened on the next start.
+- `mix-audio/`: answers from an interrupted audio identification, so that it can carry on.
 - `slsk-reborn.log`: run with `--debug` for protocol diagnostics. Authentication messages are excluded. Logs can still contain private conversations and filenames. Older debug logs can contain your password.
 
 Downloads go to `~/Music/slsk-reborn` by default. You can change this in the Shares tab.

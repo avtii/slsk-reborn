@@ -7,6 +7,7 @@ import random
 import time
 
 from .engine import Engine, FileEntry, Folder, Hit, RoomInfo, UserCard, Xfer
+from .mixlink import Found, Mix, number
 
 ARTISTS = {
     "Boards of Canada": ("Music Has the Right to Children", ["Wildlife Analysis", "An Eagle in Your Mind",
@@ -275,3 +276,38 @@ class DemoEngine(Engine):
                         if all(w in f.path.lower() for w in words)]
                 if hits:
                     self.bus.emit("wishlist.hits", query=q, hits=hits)
+
+
+class DemoLinks:
+    """Stands in for mixlink.LinkReader: every link is the same mix, or a playlist if it says so."""
+
+    async def read(self, url, say=lambda m: None) -> Mix:
+        say("Reading the description and comments…")
+        await asyncio.sleep(0.3)
+        if "list=" in url or "/sets/" in url:
+            return number(Mix(url, "Late night favourites", "the playlist", [
+                Found("Massive Attack", "Teardrop", None, 330, "playlist"),
+                Found("Boards of Canada", "Roygbiv", None, 151, "playlist"),
+                Found("Midnight Radio", "Two hours of dub techno", None, 7260, "playlist",
+                      "https://soundcloud.com/demo/dub-techno", is_mix=True)], playlist=True))
+        return number(Mix(url, "Midnight Radio 042", "description", [
+            Found("Burial", "Archangel", 0, 240, "listed"),
+            Found("Aphex Twin", "Xtal", 240, 290, "listed"),
+            Found("Unknown", "ID", 530, 400, "listed"),
+            Found("Daft Punk", "Digital Love", 1530, 300, "listed")], 1830, incomplete=True))
+
+    async def identify(self, mix, on_audio, on_clips, on_found) -> bool:
+        for i in range(1, 5):
+            on_audio(i * 5_000_000, 20_000_000)
+            await asyncio.sleep(0.1)
+        for i in range(1, 9):
+            on_clips(i, 8, i // 2)
+            if i == 5:
+                mix.tracks.insert(3, Found("Massive Attack", "Angel", 930, 380, "audio"))
+                on_found()
+            await asyncio.sleep(0.1)
+        mix.tracks.insert(4, Found("Boards of Canada", "Olson", 1310, None, "audio", sure=False))
+        mix.incomplete = False
+        number(mix)
+        on_found()
+        return True

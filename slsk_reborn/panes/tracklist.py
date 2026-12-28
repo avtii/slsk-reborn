@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import time
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -33,6 +35,46 @@ class Row:
     results: int = 0
     note: str = ""
     task: Optional[asyncio.Task] = field(default=None, repr=False)
+
+
+class Pace:
+    """Spaces out the searches of long lists: the server bans accounts for a while that send too many.
+    The exact limit isn't published; this stays well under what other clients are known to get away with."""
+
+    def __init__(self, limit: int = 30, window: float = 220.0):
+        self.limit, self.window = limit, window
+        self.sent: deque[float] = deque()
+
+    def ready(self) -> bool:
+        """Take a turn if there is one."""
+        now = time.monotonic()
+        while self.sent and now - self.sent[0] >= self.window:
+            self.sent.popleft()
+        if len(self.sent) >= self.limit:
+            return False
+        self.sent.append(now)
+        return True
+
+
+PACE = Pace()  # one account, so all tabs share it
+
+
+class PacedEngine:
+    """The engine as one row sees it: search() waits for its turn, shown as "waiting"."""
+
+    def __init__(self, view: "TracklistView", row: Row):
+        self.view, self.row = view, row
+        self.stop_search, self.download = view.app.engine.stop_search, view.app.engine.download
+
+    async def search(self, query: str) -> int:
+        if not PACE.ready():
+            self.row.state, self.row.note = "waiting", "limit"
+            self.view._update(self.row)
+            while not PACE.ready():
+                await asyncio.sleep(0.5)
+            self.row.state, self.row.note = "searching", ""
+            self.view._update(self.row)
+        return await self.view.app.engine.search(query)
 
 
 def quality(h: Hit) -> str:
@@ -100,7 +142,7 @@ class TracklistView(Vertical):
                 return
             r.state, r.note = "searching", ""
             self._update(r)
-            engine, bus = self.app.engine, self.app.bus
+            engine, bus = PacedEngine(self, r), self.app.bus
             best: Optional[Hit] = None
             for q in queries_for(r.track):
                 found: list[Hit] = []
@@ -165,7 +207,7 @@ class TracklistView(Vertical):
         if r.note:
             st.append(f" {r.note}", "dim")
         h = r.hit
-        return (Text(str(r.track.index), "dim"), r.track.label, st,
+        return (Text(str(r.track.index), "dim"), Text(r.track.label), st,
                 Text(basename(h.path)) if h else Text("—", "dim"),
                 Text(quality(h), "bold #ff2bd6" if h.ext == "flac" else "") if h else "",
                 Text(h.user, "#00e5ff") if h else "")
@@ -198,6 +240,8 @@ class TracklistView(Vertical):
             s.append(f"✖ {c.get('not found', 0) + c.get('failed', 0)} missing   ", "#ff4d6d")
         if busy and self.running:
             s.append(f"searching… {busy} left", "#00e5ff")
+            if any(r.note == "limit" for r in self.rows):
+                s.append("  (slowed down: the server limits searches)", "dim")
         elif not self.running:
             s.append("stopped", "dim")
         s.append("\n enter: search a track yourself · r: retry · x: stop", "dim")

@@ -112,6 +112,7 @@ class SlskApp(App):
         super().__init__()
         self.cfg = cfg
         self.demo = demo
+        self.links = self._make_links()
         self.tracklist_path = tracklist  # --tracklist FILE: opened once logged in
         self.bus = Bus()
         self.engine: Engine = self._make_engine()
@@ -124,6 +125,13 @@ class SlskApp(App):
             from .demo import DemoEngine
             return DemoEngine(self.cfg, self.bus)
         return SlskEngine(self.cfg, self.bus)
+
+    def _make_links(self):
+        if self.demo:
+            from .demo import DemoLinks
+            return DemoLinks()
+        from .mixlink import LinkReader
+        return LinkReader(self.cfg.data_dir)
 
     def compose(self) -> ComposeResult:
         yield TopBar(id="topbar")

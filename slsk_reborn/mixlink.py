@@ -171,8 +171,8 @@ class LinkReader:
         """A yt-dlp error as something the user can act on."""
         s = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "").strip()
         low = s.lower()
-        if "confirm you" in low and "bot" in low:
-            return ("YouTube wants a sign-in. Export your YouTube cookies to "
+        if ("confirm you" in low and "bot" in low) or "failed to extract any player response" in low:
+            return ("YouTube refused, as it does for some networks and VPNs. Export your YouTube cookies to "
                     f"{self.data_dir / 'youtube-cookies.txt'} and press r.")
         if "getaddrinfo" in low or "name resolution" in low or "nodename nor servname" in low:
             return "No internet connection, or the site's address couldn't be looked up."
@@ -218,6 +218,11 @@ class LinkReader:
                 return playlist_mix(url, info)
 
         total = info.get("duration")
+        if info.get("extractor_key") == "Youtube" and not total:
+            if info.get("live_status") in ("is_live", "is_upcoming"):
+                raise LinkError("This is a live stream that hasn't ended yet.")
+            if not info.get("description"):      # a refused request still gives the page's title
+                raise LinkError(self.explain(Exception("failed to extract any player response")))
         if total and total < LONG and (song := single_song(info)):
             return Mix(url, info.get("title") or url, "the upload itself", [song], int(total))
 
@@ -252,7 +257,7 @@ class LinkReader:
     async def identify(self, mix: Mix, on_audio: Callable[[int, int], None], on_clips: Callable[..., None],
                        on_found: Callable[[], None]) -> bool:
         """Fingerprint clips of the audio (Shazam) and add the songs to mix.tracks as they are recognised.
-        False when Shazam kept refusing and the scan stopped early; running it again carries on."""
+        False when Shazam didn't answer for all of it; running it again carries on."""
         loop = asyncio.get_running_loop()
         if self._conf is None:
             await in_thread(self._setup)
@@ -285,6 +290,12 @@ class LinkReader:
                     _drop_audio(work)
 
         heard: dict[str, list] = {}
+        asked = 0
+
+        def clips(done: int, total: int, matches: int, wait: int = 0) -> None:
+            nonlocal asked
+            asked = total
+            on_clips(done, total, matches, wait)
 
         def add(artist: str, title: str, at: int, sure: bool = True) -> None:
             f = Found(artist, title, at, None, "audio", sure=sure)
@@ -301,9 +312,14 @@ class LinkReader:
         try:
             audio = await in_thread(download)
             _, complete = await mg.scan(
-                audio, mix.duration, 90, progress=on_clips, fallbacks=mg.recognizers(ic),
+                audio, mix.duration, 90, progress=clips, fallbacks=mg.recognizers(ic),
                 cache=str(work / "clips.json"), skip=mg.listed_spans([t for t in mix.tracks if t.sure]),
                 on_hit=on_hit)
+            # scan() passes over clips that failed; clips.json has only the ones that were answered
+            answered = len(mg._load_cache(str(work / "clips.json")))
+            if asked and not answered:
+                raise LinkError("Shazam couldn't be reached.")
+            complete = complete and answered >= 0.8 * asked
             for hs in heard.values():
                 if len(hs) == 1:
                     add(hs[0].artist, hs[0].title, hs[0].at, sure=False)

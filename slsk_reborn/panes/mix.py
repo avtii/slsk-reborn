@@ -112,7 +112,7 @@ class MixView(Vertical):
         self._say("Getting the audio…")
         try:
             if not await self.app.links.identify(self.mix, audio, clips, self._fill):
-                self.problem = "Shazam is refusing more requests for now. Press i later to carry on."
+                self.problem = "Shazam didn't answer for all of it. Press i later to carry on."
         except LinkError as e:
             self.problem = f"Couldn't identify the audio. {e}"
         finally:

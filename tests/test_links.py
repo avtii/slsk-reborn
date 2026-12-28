@@ -121,6 +121,8 @@ async def test_single_song(read):
 async def test_errors_say_what_to_do(read):
     with pytest.raises(LinkError, match="youtube-cookies.txt"):
         await read(Exception("ERROR: [youtube] x: Sign in to confirm you're not a bot"))
+    with pytest.raises(LinkError, match="youtube-cookies.txt"):  # refused: only the title came through
+        await read({"extractor_key": "Youtube", "title": "Some Mix", "description": ""})
     with pytest.raises(LinkError, match="removed"):
         await read(Exception("ERROR: [soundcloud] x: Unable to download JSON metadata: HTTP Error 404: Not Found"))
 
@@ -174,6 +176,17 @@ async def test_identify_stopped_half_way_deletes_the_audio(listening, tmp_path, 
     with pytest.raises(asyncio.CancelledError):
         await job
     assert not list((tmp_path / "mix-audio").glob("*/mixaudio.*"))
+
+
+async def test_identify_says_when_shazam_is_unreachable(listening, monkeypatch):
+    async def scan(audio, duration, step, progress, **k):
+        progress(10, 10, 0)
+        return [], True                                        # what mixgrab returns when every request failed
+    monkeypatch.setattr(mg_identify, "scan", scan)
+    mix = Mix("https://youtu.be/x", "Live", duration=900, incomplete=True)
+    with pytest.raises(LinkError, match="couldn't be reached"):
+        await listening.identify(mix, lambda *a: None, lambda *a: None, lambda: None)
+    assert mix.incomplete
 
 
 async def test_identify_without_ffmpeg(listening, monkeypatch):

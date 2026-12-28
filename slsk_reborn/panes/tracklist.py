@@ -38,8 +38,8 @@ class Row:
 
 
 class Pace:
-    """Keeps long lists under the server's search limit (too many searches get an account banned for
-    half an hour). Other clients stay at 34 per 220 seconds; this leaves a few for typed searches."""
+    """Spaces out the searches of long lists: the server bans accounts for a while that send too many.
+    The exact limit isn't published; this stays well under what other clients are known to get away with."""
 
     def __init__(self, limit: int = 30, window: float = 220.0):
         self.limit, self.window = limit, window

@@ -184,6 +184,11 @@ class SlskApp(App):
             return
         self.notify(f"Logged in as {self.engine.username}", title="● online")
         self.bus.emit("log", msg=f"logged in as {self.engine.username}", level="info")
+        wanted, port = self.cfg.listen_port, self.engine.listen_port
+        if port != wanted:
+            self.notify(f"Port {wanted} is blocked or in use, so {port} and {port + 1} are used this time. "
+                        "If you forward ports on your router, forward these.",
+                        title="Other port", severity="warning", timeout=15)
         self.query_one(SharesPane).refresh_table()
         for room in list(self.cfg.auto_join_rooms):
             self.query_one(ChatPane).join(room)
@@ -215,7 +220,7 @@ class SlskApp(App):
                     self.action_tab("shares")
                     self.query_one(SharesPane).browse_for_share()
 
-            self.push_screen(WelcomeScreen(self.cfg.listen_port, self.cfg.upnp, files), done)
+            self.push_screen(WelcomeScreen(self.engine.listen_port, self.cfg.upnp, files), done)
         else:
             self.set_timer(30, self._remind_if_nothing_shared)  # after the startup scan
 

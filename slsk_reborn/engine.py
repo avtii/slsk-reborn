@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import socket
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -133,6 +134,7 @@ class Engine:
         self.bus = bus
         self.connected = False
         self.username = cfg.username
+        self.listen_port = cfg.listen_port  # the port in use; differs when that one is blocked
         self.active_download_dir: str | None = None
 
     # lifecycle
@@ -198,6 +200,39 @@ _STATE_NAMES = {
     "DOWNLOADING": "transferring", "UPLOADING": "transferring", "COMPLETE": "done",
     "FAILED": "failed", "ABORTED": "aborted", "PAUSED": "paused", "INCOMPLETE": "incomplete",
 }
+
+
+# Tried in order when the configured port can't be opened. All sit below 49152:
+# Windows (Hyper-V, WSL, Docker) reserves blocks of ports above that, and the
+# blocks can move after a restart.
+FALLBACK_PORTS = (2234, 2240, 22340, 32340, 42340)
+
+
+class ListenPortError(Exception):
+    """Neither the configured listening port nor any fallback can be opened."""
+
+
+def _can_listen(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if os.name == "posix":  # as asyncio does: a port in TIME_WAIT is usable
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("0.0.0.0", port))
+            s.listen(1)
+        except OSError:
+            return False
+    return True
+
+
+def _pick_port(wanted: int) -> int:
+    """The wanted port, or the first fallback pair (N and N+1) that is free."""
+    if _can_listen(wanted):
+        return wanted
+    for port in FALLBACK_PORTS:
+        if _can_listen(port) and _can_listen(port + 1):
+            return port
+    raise ListenPortError(f"port {wanted} is blocked or in use, and so are the fallback ports. "
+                          "Start with --port N to pick another one")
 
 
 def _blocked(users: list[str]) -> dict:
@@ -292,7 +327,7 @@ class SlskEngine(Engine):
                                             info=UserInfoSettings(description=c.description)),
             network=NetworkSettings(
                 server=ServerSettings(reconnect=ReconnectSettings(auto=True)),
-                listening=ListeningSettings(port=c.listen_port, obfuscated_port=c.listen_port + 1),
+                listening=ListeningSettings(port=self.listen_port, obfuscated_port=self.listen_port + 1),
                 upnp=UpnpSettings(enabled=c.upnp),
                 limits=NetworkLimitSettings(upload_speed_kbps=c.upload_limit_kbps,
                                             download_speed_kbps=c.download_limit_kbps)),
@@ -321,6 +356,10 @@ class SlskEngine(Engine):
         data = self.cfg.data_dir
         data.mkdir(parents=True, exist_ok=True)
 
+        self.listen_port = _pick_port(self.cfg.listen_port)
+        if self.listen_port != self.cfg.listen_port:
+            log.warning("port %d can't be opened, listening on %d instead",
+                        self.cfg.listen_port, self.listen_port)
         self.client = SoulSeekClient(self._settings(),
                                      shares_cache=SharesShelveCache(str(data)),
                                      transfer_cache=TransferShelveCache(str(data)))

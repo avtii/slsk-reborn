@@ -426,7 +426,8 @@ async def test_wishlist_friends_blocked(cfg):
         # user card: friend, then block moves them from friends to blocked
         app.show_user("kassette")
         await _wait(pilot, lambda: isinstance(app.screen, UserInfoScreen))
-        await pilot.pause(0.2)
+        # the buttons move when the card's details arrive: click after that
+        await _wait(pilot, lambda: any(not w.display for w in app.screen.query("#card-loading")))
         await pilot.pause(0.2)
         await pilot.click("#card-friend")
         await _wait(pilot, lambda: cfg.friends == ["kassette"])
